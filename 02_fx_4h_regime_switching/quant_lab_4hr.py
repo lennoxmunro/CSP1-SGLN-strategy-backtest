@@ -51,7 +51,6 @@ def load_4hr_gbpusd(data_folder: str) -> pd.DataFrame:
   full_df = pd.concat(frames).sort_index()
   full_df = full_df[~full_df.index.duplicated(keep="first")]
 
-  # Resample 1-minute bars into clean 4-Hour OHLC candles
   ohlc_4h = (
       full_df.resample("4h")
       .agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"})
@@ -63,27 +62,22 @@ def load_4hr_gbpusd(data_folder: str) -> pd.DataFrame:
 def prepare_4h_indicators(df: pd.DataFrame) -> pd.DataFrame:
   data = df.copy()
 
-  # ATR (14) on 4H candles
   high_low = data["High"] - data["Low"]
   high_close = (data["High"] - data["Close"].shift(1)).abs()
   low_close = (data["Low"] - data["Close"].shift(1)).abs()
   tr = pd.concat(list((high_low, high_close, low_close)), axis=1).max(axis=1)
   data["ATR"] = tr.rolling(14).mean()
 
-  # 200 EMA (~33 trading days macro trend on 4H) & 50 EMA
   data["EMA200"] = data["Close"].ewm(span=200, adjust=False).mean()
   data["EMA50"] = data["Close"].ewm(span=50, adjust=False).mean()
 
-  # Donchian Channels (20-period & 55-period Turtle Breakout levels)
   data["Donchian_High_20"] = data["High"].rolling(20).max().shift(1)
   data["Donchian_Low_20"] = data["Low"].rolling(20).min().shift(1)
   data["Donchian_High_55"] = data["High"].rolling(55).max().shift(1)
   data["Donchian_Low_55"] = data["Low"].rolling(55).min().shift(1)
 
-  # Momentum (20) on 4H candles
   data["Mom20"] = data["Close"] - data["Close"].shift(20)
 
-  # RSI (14) on 4H candles
   delta = data["Close"].diff()
   gain = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean()
   loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
@@ -96,7 +90,7 @@ def run_4h_simulation(
     long_cond: pd.Series,
     short_cond: pd.Series,
     initial_sl_atr: float = 2.0,
-    trail_atr: float = 3.0,  # 0.0 = fixed TP, >0 = uncapped ATR trailing stop
+    trail_atr: float = 3.0,
     fixed_rr: float = 1.5,
     spread_pips: float = 1.2,
     initial_capital: float = 1000.0,
@@ -236,28 +230,24 @@ def run_4h_simulation(
 def run_4h_tournament(data: pd.DataFrame):
   strategies = {}
 
-  # 1. Classic Turtle Breakout (55-bar Donchian Channel + 3.0x ATR Trailing Stop)
   s1_long = data["Close"] > data["Donchian_High_55"]
   s1_short = data["Close"] < data["Donchian_Low_55"]
   strategies["1. Turtle 55 Breakout"] = run_4h_simulation(
       data, s1_long, s1_short, initial_sl_atr=2.0, trail_atr=3.0
   )
 
-  # 2. 4H Momentum + 200 EMA + ATR Trailing Stop (Original idea scaled to 4H!)
   s2_long = (data["Mom20"] > 0) & (data["Mom20"].shift(1) <= 0) & (data["Close"] > data["EMA200"])
   s2_short = (data["Mom20"] < 0) & (data["Mom20"].shift(1) >= 0) & (data["Close"] < data["EMA200"])
   strategies["2. 4H Mom20 + 200EMA Trail"] = run_4h_simulation(
       data, s2_long, s2_short, initial_sl_atr=2.0, trail_atr=3.0
   )
 
-  # 3. 50/200 EMA Golden/Death Cross + 3.5x ATR Trailing Stop
   s3_long = (data["EMA50"] > data["EMA200"]) & (data["EMA50"].shift(1) <= data["EMA200"].shift(1))
   s3_short = (data["EMA50"] < data["EMA200"]) & (data["EMA50"].shift(1) >= data["EMA200"].shift(1))
   strategies["3. 50/200 EMA Cross Trail"] = run_4h_simulation(
       data, s3_long, s3_short, initial_sl_atr=2.5, trail_atr=3.5
   )
 
-  # 4. 4H 200EMA + RSI(14) Trend Pullback (Fixed 1.5:1 Target)
   s4_long = (data["Close"] > data["EMA200"]) & (data["RSI"] < 35)
   s4_short = (data["Close"] < data["EMA200"]) & (data["RSI"] > 65)
   strategies["4. 4H 200EMA + RSI Pullback"] = run_4h_simulation(

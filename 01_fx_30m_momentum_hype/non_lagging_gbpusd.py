@@ -4,7 +4,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-
 def load_historical_gbpusd(data_folder: str) -> pd.DataFrame:
   csv_files = sorted(glob.glob(os.path.join(data_folder, "*.csv")))
   frames = []
@@ -48,12 +47,11 @@ def load_historical_gbpusd(data_folder: str) -> pd.DataFrame:
       .dropna()
   )
 
-
 def run_liquidity_sweep_backtest(
     df: pd.DataFrame,
     atr_sl_mult: float = 1.5,
     trail_atr_mult: float = 2.5,
-    spread_pips: float = 0.6,  # UK raw-spread ECN + commission equivalent (e.g., Pepperstone UK)
+    spread_pips: float = 0.6,
     initial_capital: float = 1000.0,
     risk_pct: float = 0.02,
     max_leverage: float = 30.0,
@@ -62,14 +60,12 @@ def run_liquidity_sweep_backtest(
   pip_size = 0.0001
   spread_cost = spread_pips * pip_size
 
-  # 1. Pure Volatility (ATR 14) - no lagging moving averages or oscillators
   high_low = data["High"] - data["Low"]
   high_close = (data["High"] - data["Close"].shift(1)).abs()
   low_close = (data["Low"] - data["Close"].shift(1)).abs()
   tr = pd.concat(list((high_low, high_close, low_close)), axis=1).max(axis=1)
   data["ATR"] = tr.rolling(14).mean()
 
-  # 2. Overnight Asian Session Range (00:00 to 07:30 London Time)
   asian = data[data.index.hour < 8]
   asian_high_map = asian["High"].groupby(asian.index.date).max()
   asian_low_map = asian["Low"].groupby(asian.index.date).min()
@@ -81,15 +77,13 @@ def run_liquidity_sweep_backtest(
       asian_low_map
   )
 
-  # 3. Zero-Lag Liquidity Sweep Triggers (08:00 - 11:30 London Morning)
-  # Bullish Sweep: Candle wicks below Asian Low (sweeps stops) but closes back ABOVE Asian Low
   in_london_open = (data.index.hour >= 8) & (data.index.hour <= 11)
   data["Sweep_Long"] = (
       in_london_open
       & (data["Low"] < data["Asian_Low"])
       & (data["Close"] > data["Asian_Low"])
   )
-  # Bearish Sweep: Candle wicks above Asian High (sweeps stops) but closes back BELOW Asian High
+
   data["Sweep_Short"] = (
       in_london_open
       & (data["High"] > data["Asian_High"])
@@ -113,7 +107,6 @@ def run_liquidity_sweep_backtest(
     prev_row = data.iloc[i - 1]
     ts = data.index[i]
 
-    # Manage Open Long with Asymmetric Trailing Stop + End-of-Day Flat (21:00 London)
     if position == 1:
       highest_since_entry = max(highest_since_entry, row["High"])
       trailing_stop = highest_since_entry - (prev_row["ATR"] * trail_atr_mult)
@@ -129,7 +122,6 @@ def run_liquidity_sweep_backtest(
         equity_dates.append(ts)
         position = 0
 
-    # Manage Open Short with Asymmetric Trailing Stop + End-of-Day Flat (21:00 London)
     elif position == -1:
       lowest_since_entry = min(lowest_since_entry, row["Low"])
       trailing_stop = lowest_since_entry + (prev_row["ATR"] * trail_atr_mult)
@@ -149,7 +141,6 @@ def run_liquidity_sweep_backtest(
         equity_dates.append(ts)
         position = 0
 
-    # Zero-Lag Entry on Open immediately after Liquidity Sweep candle closes
     if position == 0 and pd.notna(prev_row["ATR"]):
       if prev_row["Sweep_Long"] or prev_row["Sweep_Short"]:
         atr_dist = prev_row["ATR"] * atr_sl_mult
@@ -214,7 +205,6 @@ def run_liquidity_sweep_backtest(
   plt.legend()
   plt.tight_layout()
   plt.show()
-
 
 if __name__ == "__main__":
   script_dir = os.path.dirname(os.path.abspath(__file__))

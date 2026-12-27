@@ -35,7 +35,7 @@ def extract_historical_trade_returns() -> np.ndarray:
     stop_loss = 0.0
     highest_high = 0.0
     pos_weight = 0.0
-    cost_bps = 0.0005  # 0.05% round-trip UK ETF spread cost
+    cost_bps = 0.0005
 
     for i in range(start_idx, len(df)):
       row = df.iloc[i]
@@ -49,7 +49,7 @@ def extract_historical_trade_returns() -> np.ndarray:
         if row["Low"] <= active_stop:
           exit_p = active_stop * (1 - cost_bps)
           raw_return = (exit_p - entry_price) / entry_price
-          # Portfolio-level return contribution on this trade
+
           portfolio_trade_return = raw_return * pos_weight
           all_trade_pct_returns.append(portfolio_trade_return)
           in_pos = False
@@ -63,7 +63,6 @@ def extract_historical_trade_returns() -> np.ndarray:
             stop_loss = entry_price - sl_dist
             highest_high = entry_price
 
-            # Matches our 2% risk sizing capped at 50% portfolio bucket (1x cash)
             stop_pct = sl_dist / entry_price
             pos_weight = min(0.02 / stop_pct, 0.50)
             in_pos = True
@@ -74,17 +73,15 @@ def extract_historical_trade_returns() -> np.ndarray:
 def run_monte_carlo(
     trade_returns: np.ndarray,
     num_simulations: int = 10000,
-    trades_per_sim: int = 100,  # ~12-14 years of trading
+    trades_per_sim: int = 100,
     initial_capital: float = 1000.0,
 ):
   rng = np.random.default_rng(seed=42)
 
-  # Bootstrap sampling WITH replacement across 10,000 randomized paths
   sampled_returns = rng.choice(
       trade_returns, size=(num_simulations, trades_per_sim), replace=True
   )
 
-  # Compound equity paths
   growth_factors = 1.0 + sampled_returns
   equity_paths = np.column_stack([
       np.full(num_simulations, initial_capital),
@@ -93,7 +90,6 @@ def run_monte_carlo(
 
   final_balances = equity_paths[:, -1]
 
-  # Calculate Max Drawdown for every single simulated future
   running_peaks = np.maximum.accumulate(equity_paths, axis=1)
   drawdowns = (equity_paths - running_peaks) / running_peaks * 100.0
   max_drawdowns = drawdowns.min(axis=1)
@@ -119,15 +115,12 @@ def run_monte_carlo(
   print(f"  95th Percentile Worst Drawdown:   {np.percentile(max_drawdowns, 5):.2f}% (1-in-20 worst case)")
   print(f"  99th Percentile Worst Drawdown:   {np.percentile(max_drawdowns, 1):.2f}% (1-in-100 worst case)")
 
-  # Plot Confidence Fan Chart + 50 Sample Paths
   plt.figure(figsize=(12, 6))
   x_axis = np.arange(trades_per_sim + 1)
 
-  # Plot 50 faint individual random paths
   for idx in range(50):
     plt.plot(x_axis, equity_paths[idx], color="gray", alpha=0.15, linewidth=0.8)
 
-  # Shaded confidence intervals
   p5 = np.percentile(equity_paths, 5, axis=0)
   p25 = np.percentile(equity_paths, 25, axis=0)
   p50 = np.percentile(equity_paths, 50, axis=0)

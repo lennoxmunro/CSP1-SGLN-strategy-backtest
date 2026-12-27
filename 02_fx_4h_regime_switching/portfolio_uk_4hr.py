@@ -109,7 +109,7 @@ def run_portfolio_backtest(
     max_open_trades: int = 2,
     max_leverage: float = 30.0,
 ):
-  # Build unified master timeline across all loaded pairs
+
   all_times = sorted(
       set().union(*(df.index[201:] for df in pairs_dict.values()))
   )
@@ -119,19 +119,17 @@ def run_portfolio_backtest(
   equity_curve = list((capital,))
   equity_dates = list((all_times[0],))
 
-  # Track open positions by pair name: {pair: dict_of_trade_details}
   open_positions = {}
   total_swap_paid = 0.0
   records = []
   prev_ts = all_times[0]
 
   for ts in all_times:
-    # Live GBP/USD rate for accurate GBP pip conversion
+
     gbp_rate = 1.27
     if gbpusd_df is not None and ts in gbpusd_df.index:
       gbp_rate = gbpusd_df.loc[ts, "Open"]
 
-    # 1. Process Rollover Swaps & Exits for all active positions
     for pair in list(open_positions.keys()):
       df = pairs_dict[pair]
       if ts not in df.index:
@@ -181,7 +179,6 @@ def run_portfolio_backtest(
         equity_dates.append(ts)
         del open_positions[pair]
 
-    # 2. Check New Signals across pairs (up to max_open_trades concurrently)
     for pair, df in pairs_dict.items():
       if len(open_positions) >= max_open_trades:
         break
@@ -225,12 +222,11 @@ def run_portfolio_backtest(
         sl_pips = sl_dist / pip_size
         raw_open = row["Open"]
 
-        # Pip value in GBP for 1 standard lot (100,000 base units)
         if "JPY" in pair:
-          # 1 pip = 1000 JPY -> convert JPY to USD, then USD to GBP
+
           pip_val_per_lot_gbp = (1000.0 / raw_open) / gbp_rate
         else:
-          # USD-quoted (GBPUSD, EURUSD): 1 pip = $10 USD -> convert to GBP
+
           pip_val_per_lot_gbp = 10.0 / gbp_rate
 
         lots = (
@@ -238,7 +234,6 @@ def run_portfolio_backtest(
             / 100.0
         )
 
-        # Enforce UK FCA 30:1 total portfolio margin limit
         used_notional_gbp = sum(
             p["notional_gbp"] for p in open_positions.values()
         )
@@ -349,7 +344,6 @@ def report_portfolio(res: dict, loaded_pairs: list):
 if __name__ == "__main__":
   base_dir = os.path.dirname(os.path.abspath(__file__))
 
-  # Automatically creates folders for EURUSD and USDJPY if they don't exist yet
   folders = {
       "GBPUSD": os.path.join(base_dir, "data"),
       "EURUSD": os.path.join(base_dir, "data_eurusd"),

@@ -18,7 +18,6 @@ def fetch_10yr_assets() -> dict:
       df.columns = df.columns.get_level_values(0)
     df = df[list(("Open", "High", "Low", "Close"))].dropna()
 
-    # Core structural indicators
     high_low = df["High"] - df["Low"]
     high_close = (df["High"] - df["Close"].shift(1)).abs()
     low_close = (df["Low"] - df["Close"].shift(1)).abs()
@@ -29,7 +28,6 @@ def fetch_10yr_assets() -> dict:
     df["SMA5"] = df["Close"].rolling(5).mean()
     df["High50"] = df["High"].rolling(50).max().shift(1)
 
-    # Short-term RSI(3) for sharp institutional pullback detection
     delta = df["Close"].diff()
     gain = delta.clip(lower=0).ewm(alpha=1 / 3, adjust=False).mean()
     loss = (-delta.clip(upper=0)).ewm(alpha=1 / 3, adjust=False).mean()
@@ -40,10 +38,10 @@ def fetch_10yr_assets() -> dict:
   return assets
 def backtest_single_asset(
     df: pd.DataFrame,
-    mode: str = "pullback",  # "pullback" or "breakout"
+    mode: str = "pullback",
     initial_capital: float = 1000.0,
     risk_pct: float = 0.02,
-    cost_bps: float = 0.0005,  # Realistic UK spread/ETF cost (0.05% round-trip)
+    cost_bps: float = 0.0005,
 ):
   data = df.copy()
   start_idx = data.index.get_indexer([pd.Timestamp("2017-01-01")], method="bfill")[0]
@@ -67,7 +65,7 @@ def backtest_single_asset(
 
     if in_pos:
       if mode == "pullback":
-        # Exit on Stop-Loss OR when price snaps back above 5-day SMA
+
         if row["Low"] <= stop_loss:
           exit_p = stop_loss * (1 - cost_bps)
           pnl = (exit_p - entry_price) * shares
@@ -86,7 +84,7 @@ def backtest_single_asset(
           in_pos = False
 
       elif mode == "breakout":
-        # Uncapped 3.0x ATR Chandelier Trailing Stop
+
         highest_high = max(highest_high, row["High"])
         trail_stop = highest_high - (prev["ATR"] * 3.0)
         active_stop = max(stop_loss, trail_stop)
@@ -114,7 +112,6 @@ def backtest_single_asset(
         stop_loss = entry_price - sl_dist
         highest_high = entry_price
 
-        # Risk 2% of capital, capped at 100% cash (1x unleveraged) for safety
         risk_shares = (capital * risk_pct) / sl_dist
         max_cash_shares = capital / entry_price
         shares = min(risk_shares, max_cash_shares)
@@ -160,7 +157,6 @@ def run_multi_asset_lab(assets: dict):
           f" {res['pf']:<6.2f} | {res['max_dd']:<7.2f}% | £{res['final']:,.2f}"
       )
 
-  # Build COMBINED 3-ASSET BREAKOUT Portfolio (£333.33 allocated to each)
   p_ftse = backtest_single_asset(assets["FTSE_100"], "breakout", initial_capital=333.33)["eq"]
   p_sp500 = backtest_single_asset(assets["SP_500"], "breakout", initial_capital=333.33)["eq"]
   p_gold = backtest_single_asset(assets["GOLD"], "breakout", initial_capital=333.34)["eq"]
@@ -180,7 +176,6 @@ def run_multi_asset_lab(assets: dict):
       f" {'---':<6} | {comb_dd:<7.2f}% | £{comb_eq.iloc[-1]:,.2f}"
   )
 
-  # Plot Top Curves + Combined Portfolio
   plt.figure(figsize=(12, 6))
   plt.plot(comb_eq.index, comb_eq.values, color="black", linewidth=2.4, label=f"Combined Portfolio (£{comb_eq.iloc[-1]:,.0f})")
   for label in list(("FTSE_100 (Pullback)", "SP_500 (Pullback)", "GOLD (Pullback)", "GOLD (Breakout)")):

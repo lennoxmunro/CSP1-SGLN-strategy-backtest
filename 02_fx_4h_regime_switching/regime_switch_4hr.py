@@ -50,14 +50,12 @@ def load_4hr_gbpusd(data_folder: str) -> pd.DataFrame:
 def add_regime_indicators(df: pd.DataFrame) -> pd.DataFrame:
   data = df.copy()
 
-  # 1. ATR (14)
   high_low = data["High"] - data["Low"]
   high_close = (data["High"] - data["Close"].shift(1)).abs()
   low_close = (data["Low"] - data["Close"].shift(1)).abs()
   tr = pd.concat(list((high_low, high_close, low_close)), axis=1).max(axis=1)
   data["ATR"] = tr.rolling(14).mean()
 
-  # 2. ADX (14) - Measures Trend Strength (Trending > 25, Ranging <= 25)
   up_move = data["High"].diff()
   down_move = -data["Low"].diff()
   plus_dm = np.where((up_move > down_move) & (up_move > 0), up_move, 0.0)
@@ -75,7 +73,6 @@ def add_regime_indicators(df: pd.DataFrame) -> pd.DataFrame:
   dx = (abs(plus_di - minus_di) / (plus_di + minus_di).replace(0, np.nan)) * 100
   data["ADX"] = dx.ewm(alpha=1 / 14, adjust=False).mean()
 
-  # 3. 200 EMA, Momentum (20), and RSI (14)
   data["EMA200"] = data["Close"].ewm(span=200, adjust=False).mean()
   data["Mom20"] = data["Close"] - data["Close"].shift(20)
 

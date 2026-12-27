@@ -6,7 +6,7 @@ import yfinance as yf
 
 def fetch_2026_gbpusd_4h() -> pd.DataFrame:
   print("Downloading 2025-2026 hourly GBP/USD data from yfinance for 2026 blind test...")
-  # Fetch from Oct 2025 so 200 EMA is fully warmed up by Jan 1, 2026
+
   raw = yf.download("GBPUSD=X", start="2025-10-01", end="2026-12-28", interval="1h", progress=False)
   if isinstance(raw.columns, pd.MultiIndex):
     raw.columns = raw.columns.get_level_values(0)
@@ -82,7 +82,6 @@ def run_2026_blind_test(
   pip_size = 0.0001
   spread_cost = spread_pips * pip_size
 
-  # Find exact index where 2026 begins (so warm-up bars from 2025 aren't traded)
   start_2026_idx = data.index.get_indexer([pd.Timestamp("2026-01-01", tz="Europe/London")], method="bfill")[0]
   start_idx = max(201, start_2026_idx)
 

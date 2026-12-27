@@ -4,7 +4,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-
 def load_historical_gbpusd(data_folder: str) -> pd.DataFrame:
   csv_files = sorted(glob.glob(os.path.join(data_folder, "*.csv")))
   if not csv_files:
@@ -59,37 +58,30 @@ def load_historical_gbpusd(data_folder: str) -> pd.DataFrame:
   print(f"Ready: {len(ohlc_30m):,} 30-minute candles (2021-2025).\n")
   return ohlc_30m
 
-
 def prepare_indicators(df: pd.DataFrame) -> pd.DataFrame:
   data = df.copy()
 
-  # ATR (14)
   high_low = data["High"] - data["Low"]
   high_close = (data["High"] - data["Close"].shift(1)).abs()
   low_close = (data["Low"] - data["Close"].shift(1)).abs()
   tr = pd.concat(list((high_low, high_close, low_close)), axis=1).max(axis=1)
   data["ATR"] = tr.rolling(14).mean()
 
-  # 200 EMA
   data["EMA200"] = data["Close"].ewm(span=200, adjust=False).mean()
 
-  # RSI (14)
   delta = data["Close"].diff()
   gain = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean()
   loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
   rs = gain / loss.replace(0, np.nan)
   data["RSI"] = 100 - (100 / (1 + rs))
 
-  # Bollinger Bands (20, 2.2)
   data["BB_Mid"] = data["Close"].rolling(20).mean()
   data["BB_Std"] = data["Close"].rolling(20).std()
   data["BB_Upper"] = data["BB_Mid"] + 2.2 * data["BB_Std"]
   data["BB_Lower"] = data["BB_Mid"] - 2.2 * data["BB_Std"]
 
-  # Momentum (20)
   data["Mom20"] = data["Close"] - data["Close"].shift(20)
 
-  # UK Session (07:00 - 17:00 London)
   data["In_UK"] = (data.index.hour >= 7) & (data.index.hour < 17)
   return data
 
@@ -226,21 +218,18 @@ def execute_uk_simulation(
 def run_tournament(data: pd.DataFrame):
   strategies = {}
 
-  # 1. Trend Pullback: 200 EMA + RSI(14) Oversold/Overbought
   s1_long = data["In_UK"] & (data["Close"] > data["EMA200"]) & (data["RSI"] < 30)
   s1_short = data["In_UK"] & (data["Close"] < data["EMA200"]) & (data["RSI"] > 70)
   strategies["1. 200EMA + RSI Pullback"] = execute_uk_simulation(
       data, s1_long, s1_short, sl_atr_mult=2.0, rr_ratio=1.2
   )
 
-  # 2. Bollinger Band Mean Reversion (Fade 2.2 SD extremes)
   s2_long = data["In_UK"] & (data["Close"] < data["BB_Lower"])
   s2_short = data["In_UK"] & (data["Close"] > data["BB_Upper"])
   strategies["2. Bollinger Mean-Rev"] = execute_uk_simulation(
       data, s2_long, s2_short, sl_atr_mult=1.8, rr_ratio=1.0
   )
 
-  # 3. London Open Breakout (08:00 London breaks 00:00-07:30 Asian Range)
   asian = data[data.index.hour < 8]
   asian_high = asian["High"].groupby(asian.index.date).max()
   asian_low = asian["Low"].groupby(asian.index.date).min()
@@ -262,7 +251,6 @@ def run_tournament(data: pd.DataFrame):
       data, s3_long, s3_short, sl_atr_mult=2.0, rr_ratio=1.5
   )
 
-  # 4. Inverted Momentum (Fade zero-line crosses instead of chasing)
   s4_long = data["In_UK"] & (data["Mom20"] < 0) & (data["Mom20"].shift(1) >= 0)
   s4_short = data["In_UK"] & (data["Mom20"] > 0) & (data["Mom20"].shift(1) <= 0)
   strategies["4. Inverted Mom20 Fade"] = execute_uk_simulation(
@@ -322,4 +310,3 @@ if __name__ == "__main__":
   raw_df = load_historical_gbpusd(data_dir)
   prepared_df = prepare_indicators(raw_df)
   run_tournament(prepared_df)
-

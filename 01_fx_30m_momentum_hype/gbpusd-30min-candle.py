@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-
 def load_historical_gbpusd(data_folder: str = "data") -> pd.DataFrame:
   csv_files = sorted(glob.glob(os.path.join(data_folder, "*.csv")))
   if not csv_files:
@@ -266,7 +265,6 @@ def print_breakdown(trades_df: pd.DataFrame):
         f" £{group['pnl'].sum():+,.2f}"
     )
 
-
 def plot_results(res: dict):
   fig, (ax1, ax2) = plt.subplots(
       2,
@@ -308,7 +306,6 @@ def plot_results(res: dict):
 
   plt.tight_layout()
   plt.show()
-
 
 if __name__ == "__main__":
   script_dir = os.path.dirname(os.path.abspath(__file__))
