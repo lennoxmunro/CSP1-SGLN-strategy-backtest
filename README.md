@@ -24,3 +24,16 @@ This repository documents an iterative, hypothesis-driven quantitative research 
 ## Setup & Usage
 1. Install dependencies: pip install -r requirements.txt
 2. Run the daily signal scanner: python 04_monte_carlo_and_live_scanner/live_isa_scanner.py
+
+---
+
+## Key Visual Results
+
+### 1. Debunking the 30-Minute FX Strategy (2021-2025)
+![5-Year 30m GBP/USD Decay](images/01_fx_30m_decay.png)
+
+### 2. Blind Out-of-Sample Stress Test (2004-2016 incl. 2008 Crash)
+![2004-2016 Blind Multi-Asset Test](images/02_blind_2008_crisis_test.png)
+
+### 3. 10,000-Run Monte Carlo Risk Simulation
+![Monte Carlo Confidence Fan](images/03_monte_carlo_fan.png)
