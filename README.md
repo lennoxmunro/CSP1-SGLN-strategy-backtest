@@ -17,15 +17,3 @@ Moving to daily candles with a 200-day SMA filter, 50-day high breakouts, and 3.
 ### 3. 10,000-Run Monte Carlo Simulation
 ![Monte Carlo Confidence Fan](images/03_monte_carlo_fan.png)
 Bootstrapping 10,000 randomised 100-trade sequences from the 23-year S&P 500 and Gold breakout returns produced a 90.9% probability of profit and a -17.46% 95th-percentile worst-case drawdown.
-
----
-
-## Repository Structure
-- **01_fx_30m_momentum_hype/** - 30-minute GBP/USD momentum replication, session filters, and intraday strategy comparisons.
-- **02_fx_4h_regime_switching/** - 4-hour resampling, ADX regime filters, overnight swap modelling, and 2026 out-of-sample tests.
-- **03_multi_asset_breakout_23yr/** - Daily breakout backtests across FTSE 100, S&P 500, and Gold (2004-2026).
-- **04_monte_carlo_and_live_scanner/** - 10,000-run Monte Carlo simulator and daily closing signal scanner.
-
-## Setup & Usage
-1. Install dependencies: pip install -r requirements.txt
-2. Run the daily scanner: python 04_monte_carlo_and_live_scanner/live_isa_scanner.py
